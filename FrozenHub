@@ -1,0 +1,410 @@
+local player = game.Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
+local head = character:WaitForChild("Head")
+local userInputService = game:GetService("UserInputService")
+local runService = game:GetService("RunService")
+
+-- Create ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Parent = playerGui
+screenGui.Name = "FrozenHubGUI"
+
+-- Create Main Frame with Gradient
+local mainFrame = Instance.new("Frame")
+mainFrame.Parent = screenGui
+mainFrame.Size = UDim2.new(0, 220, 0, 250)
+mainFrame.Position = UDim2.new(0.5, -110, 0.5, -125)
+mainFrame.BackgroundColor3 = Color3.fromRGB(0, 50, 100) -- Dark blue
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 50, 100)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 80, 150))
+}
+gradient.Parent = mainFrame
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = mainFrame
+
+-- Add Title
+local title = Instance.new("TextLabel")
+title.Parent = mainFrame
+title.Size = UDim2.new(1, 0, 0, 50)
+title.BackgroundTransparency = 1
+title.Text = "FROZEN HUB"
+title.TextColor3 = Color3.fromRGB(0, 200, 255) -- Light blue
+title.Font = Enum.Font.GothamBold
+title.TextSize = 24
+title.TextStrokeTransparency = 0.3
+
+-- Create ScrollingFrame
+local scrollingFrame = Instance.new("ScrollingFrame")
+scrollingFrame.Parent = mainFrame
+scrollingFrame.Size = UDim2.new(0.9, 0, 0.7, 0)
+scrollingFrame.Position = UDim2.new(0.05, 0, 0.2, 0)
+scrollingFrame.BackgroundTransparency = 1
+scrollingFrame.ScrollBarThickness = 6
+scrollingFrame.ScrollBarImageColor3 = Color3.fromRGB(0, 200, 255) -- Light blue scrollbar
+scrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 400) -- Increased for new button
+
+local uiListLayout = Instance.new("UIListLayout")
+uiListLayout.Parent = scrollingFrame
+uiListLayout.Padding = UDim.new(0, 10)
+uiListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- Button 1: Float Toggle with Flight Functionality
+local floatState = false
+local flyVelocity = nil
+local flyConnection = nil
+local aura = nil
+local floatingText = nil
+local button1 = Instance.new("TextButton")
+button1.Parent = scrollingFrame
+button1.Size = UDim2.new(1, -20, 0, 40)
+button1.BackgroundColor3 = Color3.fromRGB(0, 70, 130) -- Medium blue (off)
+button1.Text = "FLOAT OFF"
+button1.TextColor3 = Color3.fromRGB(0, 200, 255) -- Light blue
+button1.Font = Enum.Font.Gotham
+button1.TextSize = 16
+local button1Corner = Instance.new("UICorner")
+button1Corner.CornerRadius = UDim.new(0, 8)
+button1Corner.Parent = button1
+button1.MouseButton1Click:Connect(function()
+    floatState = not floatState
+    button1.Text = "FLOAT " .. (floatState and "ON" or "OFF")
+    button1.BackgroundColor3 = floatState and Color3.fromRGB(0, 120, 200) or Color3.fromRGB(0, 70, 130) -- Bright blue when on
+
+    if floatState then
+        -- Start Flight with fixed normal speed that cannot be changed
+        flyVelocity = Instance.new("BodyVelocity")
+        flyVelocity.MaxForce = Vector3.new(1e4, 1e4, 1e4)
+        flyVelocity.Velocity = Vector3.new(0, 0, 0)
+        flyVelocity.Parent = humanoidRootPart
+
+        -- Create Blue Circle Aura
+        aura = Instance.new("Part")
+        aura.Parent = workspace
+        aura.Shape = Enum.PartType.Cylinder
+        aura.Size = Vector3.new(6, 0.5, 6)
+        aura.Anchored = true
+        aura.CanCollide = false
+        aura.BrickColor = BrickColor.new("Bright blue")
+        aura.Transparency = 0.3
+        aura.Material = Enum.Material.Neon
+
+        -- Create Larger Floating Text
+        floatingText = Instance.new("BillboardGui")
+        floatingText.Parent = character
+        floatingText.Size = UDim2.new(0, 150, 0, 75) -- Increased size
+        floatingText.StudsOffset = Vector3.new(0, 3, 0)
+        local textLabel = Instance.new("TextLabel")
+        textLabel.Parent = floatingText
+        textLabel.Size = UDim2.new(1, 0, 1, 0)
+        textLabel.BackgroundTransparency = 1
+        textLabel.Text = "Floating!"
+        textLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
+        textLabel.Font = Enum.Font.Gotham
+        textLabel.TextSize = 24 -- Increased text size
+
+        flyConnection = runService.RenderStepped:Connect(function()
+            if not floatState then return end
+            local cam = workspace.CurrentCamera
+            local look = cam.CFrame.LookVector
+            local move = Vector3.new(0, 0, 0)
+
+            local speed = 5 -- Normal flight speed, fixed and unchangeable
+
+            -- W/S – forward/backward along camera look direction
+            if userInputService:IsKeyDown(Enum.KeyCode.W) then
+                move = move + Vector3.new(look.X, 0, look.Z).Unit * speed
+            end
+            if userInputService:IsKeyDown(Enum.KeyCode.S) then
+                move = move - Vector3.new(look.X, 0, look.Z).Unit * speed
+            end
+
+            -- A/D – strafe left/right
+            if userInputService:IsKeyDown(Enum.KeyCode.A) then
+                move = move - cam.CFrame.RightVector * speed
+            end
+            if userInputService:IsKeyDown(Enum.KeyCode.D) then
+                move = move + cam.CFrame.RightVector * speed
+            end
+
+            -- Space/Shift – up/down
+            if userInputService:IsKeyDown(Enum.KeyCode.Space) then
+                move = move + Vector3.new(0, speed, 0)
+            end
+            if userInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+                move = move - Vector3.new(0, speed, 0)
+            end
+
+            flyVelocity.Velocity = move
+
+            -- Update Aura and Text Position
+            if aura and humanoidRootPart then
+                aura.Position = humanoidRootPart.Position - Vector3.new(0, humanoidRootPart.Size.Y / 2 + aura.Size.Y / 2, 0)
+            end
+            if floatingText and humanoidRootPart then
+                floatingText.Adornee = humanoidRootPart
+            end
+        end)
+    else
+        -- Stop Flight and Remove Aura and Text
+        if flyVelocity then flyVelocity:Destroy() end
+        if flyConnection then flyConnection:Disconnect() end
+        if aura then aura:Destroy() end
+        if floatingText then floatingText:Destroy() end
+        flyVelocity = nil
+        flyConnection = nil
+        aura = nil
+        floatingText = nil
+    end
+
+    print("Float toggled to " .. (floatState and "ON" or "OFF"))
+end)
+
+-- Button 2: Elevator Toggle with One Platform
+local elevatorState = false
+local elevatorPlatform = nil
+local elevatorConnection = nil
+local button2 = Instance.new("TextButton")
+button2.Parent = scrollingFrame
+button2.Size = UDim2.new(1, -20, 0, 40)
+button2.BackgroundColor3 = Color3.fromRGB(0, 70, 130) -- Medium blue (off)
+button2.Text = "ELEVATOR OFF"
+button2.TextColor3 = Color3.fromRGB(0, 200, 255) -- Light blue
+button2.Font = Enum.Font.Gotham
+button2.TextSize = 16
+local button2Corner = Instance.new("UICorner")
+button2Corner.CornerRadius = UDim.new(0, 8)
+button2Corner.Parent = button2
+button2.MouseButton1Click:Connect(function()
+    elevatorState = not elevatorState
+    button2.Text = "ELEVATOR " .. (elevatorState and "ON" or "OFF")
+    button2.BackgroundColor3 = elevatorState and Color3.fromRGB(0, 120, 200) or Color3.fromRGB(0, 70, 130) -- Bright blue when on
+
+    if elevatorState then
+        -- Create One Elevator Platform
+        elevatorPlatform = Instance.new("Part")
+        elevatorPlatform.Parent = workspace
+        elevatorPlatform.Size = Vector3.new(7, 1.5, 7) -- Enlarged platform size (7x1.5x7 studs)
+        elevatorPlatform.Position = humanoidRootPart.Position - Vector3.new(0, humanoidRootPart.Size.Y / 2 + elevatorPlatform.Size.Y / 2 + 0.1, 0) -- Under character without clipping
+        elevatorPlatform.Anchored = true
+        elevatorPlatform.CanCollide = true
+        elevatorPlatform.BrickColor = BrickColor.new("Bright blue")
+        -- No CylinderMesh, so it's a rectangular platform
+
+        -- Move Platform Up Quickly
+        elevatorConnection = runService.RenderStepped:Connect(function()
+            if elevatorState then
+                elevatorPlatform.Position = elevatorPlatform.Position + Vector3.new(0, 15 / 60, 0) -- 15 studs per second (60 FPS approximation)
+                -- Character can move freely, platform moves independently
+            end
+        end)
+    else
+        -- Stop and Remove Elevator Platform
+        if elevatorConnection then elevatorConnection:Disconnect() end
+        if elevatorPlatform then elevatorPlatform:Destroy() end
+        elevatorConnection = nil
+        elevatorPlatform = nil
+    end
+
+    print("Elevator toggled to " .. (elevatorState and "ON" or "OFF"))
+end)
+
+-- Button 3: ESP Toggle
+local espState = false
+local espConnections = {}
+local button3 = Instance.new("TextButton")
+button3.Parent = scrollingFrame
+button3.Size = UDim2.new(1, -20, 0, 40)
+button3.BackgroundColor3 = Color3.fromRGB(0, 70, 130) -- Medium blue (off)
+button3.Text = "ESP OFF"
+button3.TextColor3 = Color3.fromRGB(0, 200, 255) -- Light blue
+button3.Font = Enum.Font.Gotham
+button3.TextSize = 16
+local button3Corner = Instance.new("UICorner")
+button3Corner.CornerRadius = UDim.new(0, 8)
+button3Corner.Parent = button3
+button3.MouseButton1Click:Connect(function()
+    espState = not espState
+    button3.Text = "ESP " .. (espState and "ON" or "OFF")
+    button3.BackgroundColor3 = espState and Color3.fromRGB(0, 120, 200) or Color3.fromRGB(0, 70, 130) -- Bright blue when on
+
+    if espState then
+        for _, player in pairs(game.Players:GetPlayers()) do
+            if player ~= game.Players.LocalPlayer then
+                local char = player.Character
+                if char then
+                    local humRootPart = char:FindFirstChild("HumanoidRootPart")
+                    if humRootPart then
+                        -- Create BillboardGui for Nickname
+                        local billboardGui = Instance.new("BillboardGui")
+                        billboardGui.Parent = humRootPart
+                        billboardGui.Size = UDim2.new(0, 100, 0, 50)
+                        billboardGui.StudsOffset = Vector3.new(0, 2, 0)
+                        billboardGui.AlwaysOnTop = true
+                        local nameLabel = Instance.new("TextLabel")
+                        nameLabel.Parent = billboardGui
+                        nameLabel.Size = UDim2.new(1, 0, 1, 0)
+                        nameLabel.BackgroundTransparency = 1
+                        nameLabel.Text = player.Name
+                        nameLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
+                        nameLabel.Font = Enum.Font.Gotham
+                        nameLabel.TextSize = 16
+
+                        -- Create Small Box (Cham)
+                        local box = Instance.new("BoxHandleAdornment")
+                        box.Parent = humRootPart
+                        box.Size = humRootPart.Size + Vector3.new(0.2, 0.2, 0.2)
+                        box.Transparency = 0.5
+                        box.Color3 = Color3.fromRGB(0, 200, 255)
+                        box.AlwaysOnTop = true
+                        box.ZIndex = 1
+
+                        table.insert(espConnections, {billboardGui, box})
+                    end
+                end
+                player.CharacterAdded:Connect(function(newChar)
+                    if espState then
+                        local humRootPart = newChar:WaitForChild("HumanoidRootPart")
+                        local billboardGui = Instance.new("BillboardGui")
+                        billboardGui.Parent = humRootPart
+                        billboardGui.Size = UDim2.new(0, 100, 0, 50)
+                        billboardGui.StudsOffset = Vector3.new(0, 2, 0)
+                        billboardGui.AlwaysOnTop = true
+                        local nameLabel = Instance.new("TextLabel")
+                        nameLabel.Parent = billboardGui
+                        nameLabel.Size = UDim2.new(1, 0, 1, 0)
+                        nameLabel.BackgroundTransparency = 1
+                        nameLabel.Text = player.Name
+                        nameLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
+                        nameLabel.Font = Enum.Font.Gotham
+                        nameLabel.TextSize = 16
+
+                        local box = Instance.new("BoxHandleAdornment")
+                        box.Parent = humRootPart
+                        box.Size = humRootPart.Size + Vector3.new(0.2, 0.2, 0.2)
+                        box.Transparency = 0.5
+                        box.Color3 = Color3.fromRGB(0, 200, 255)
+                        box.AlwaysOnTop = true
+                        box.ZIndex = 1
+
+                        table.insert(espConnections, {billboardGui, box})
+                    end
+                end)
+            end
+        end
+    else
+        for _, connection in pairs(espConnections) do
+            connection[1]:Destroy()
+            connection[2]:Destroy()
+        end
+        espConnections = {}
+    end
+
+    print("ESP toggled to " .. (espState and "ON" or "OFF"))
+end)
+
+-- Button 4: Telegram
+local button4 = Instance.new("TextButton")
+button4.Parent = scrollingFrame
+button4.Size = UDim2.new(1, -20, 0, 40)
+button4.BackgroundColor3 = Color3.fromRGB(0, 70, 130) -- Medium blue
+button4.Text = "TELEGRAM"
+button4.TextColor3 = Color3.fromRGB(0, 200, 255) -- Light blue
+button4.Font = Enum.Font.Gotham
+button4.TextSize = 16
+local button4Corner = Instance.new("UICorner")
+button4Corner.CornerRadius = UDim.new(0, 8)
+button4Corner.Parent = button4
+button4.MouseButton1Click:Connect(function()
+    setclipboard("https://t.me/multiscripts8")
+    -- Create Notification
+    local notification = Instance.new("TextLabel")
+    notification.Parent = screenGui
+    notification.Size = UDim2.new(0, 300, 0, 50)
+    notification.Position = UDim2.new(0.5, -150, 0.5, -175)
+    notification.BackgroundColor3 = Color3.fromRGB(0, 70, 130) -- Medium blue
+    notification.Text = "Telegram link copied to clipboard!"
+    notification.TextColor3 = Color3.fromRGB(0, 200, 255) -- Light blue
+    notification.Font = Enum.Font.Gotham
+    notification.TextSize = 16
+    local notifCorner = Instance.new("UICorner")
+    notifCorner.CornerRadius = UDim.new(0, 8)
+    notifCorner.Parent = notification
+
+    -- Fade and Remove Notification
+    spawn(function()
+        wait(2) -- Show for 2 seconds
+        for transparency = 0, 1, 0.1 do
+            notification.TextTransparency = transparency
+            wait(0.1)
+        end
+        notification:Destroy()
+    end)
+end)
+
+-- Dragging Functionality
+local dragging
+local dragInput
+local dragStart
+local startPos
+
+title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+title.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement and dragging then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Snowflake Effect behind GUI
+local billboardGui = Instance.new("BillboardGui")
+billboardGui.Parent = mainFrame
+billboardGui.Size = UDim2.new(1, 0, 1, 0)
+billboardGui.StudsOffset = Vector3.new(0, 0, -1) -- Behind the frame
+billboardGui.AlwaysOnTop = false
+billboardGui.Active = true
+
+local function createSnowflake()
+    local snowflake = Instance.new("ImageLabel")
+    snowflake.Parent = billboardGui
+    snowflake.Size = UDim2.new(0, 20, 0, 20)
+    snowflake.Position = UDim2.new(math.random(0, 100)/100, 0, -0.1, 0) -- Start above
+    snowflake.BackgroundTransparency = 1
+    snowflake.Image = "rbxassetid://1966146878" -- Snowflake image
+    snowflake.ImageColor3 = Color3.fromRGB(200, 200, 255) -- Light blue-white
+
+    local tweenService = game:GetService("TweenService")
+    local tweenInfo = TweenInfo.new(5, Enum.EasingStyle.Linear)
+    local goal = {Position = UDim2.new(math.random(0, 100)/100, 0, 1.1, 0)} -- Move off bottom
+    local tween = tweenService:Create(snowflake, tweenInfo, goal)
+    tween:Play()
+    tween.Completed:Connect(function()
+        snowflake:Destroy()
+    end)
+
+    wait(0.1) -- Control snowflake spawn rate
+    createSnowflake() -- Recursive call for continuous effect
+end
+
+createSnowflake() -- Start the snowflake effect
